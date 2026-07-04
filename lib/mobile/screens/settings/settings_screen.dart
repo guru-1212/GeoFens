@@ -6,6 +6,7 @@ import '../../../core/services/user_repository.dart';
 import '../../../core/state/auth_controller.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../data/mock_store.dart';
+import '../../geofencing/location_sharing_service.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/ui_kit.dart';
 import 'info_screens.dart';
@@ -178,9 +179,10 @@ class _Divider extends StatelessWidget {
       const Divider(height: 1, indent: 56, endIndent: 12);
 }
 
-/// "Share my location" master switch (peer model). When off, this user's app
-/// stops streaming and they're hidden from everyone's People map. Stored on the
-/// user profile as `shareLocation` (default on).
+/// "Share my location" master switch (peer model). When on, the always-on
+/// foreground service streams this user's live location to watchers — even when
+/// the app is closed. When off, streaming stops and they're hidden from the
+/// People map. Stored on the user profile as `shareLocation` (default on).
 class _ShareLocationTile extends StatelessWidget {
   const _ShareLocationTile();
 
@@ -197,11 +199,72 @@ class _ShareLocationTile extends StatelessWidget {
           secondary: Icon(Icons.share_location_rounded,
               color: Theme.of(context).colorScheme.primary),
           title: const Text('Share my location'),
-          subtitle: const Text('Let others see you on the People map'),
+          subtitle:
+              const Text('Stream your live location, even when the app is closed'),
           value: enabled,
-          onChanged: (v) => users.savePrefs(uid, {'shareLocation': v}),
+          onChanged: (v) => _toggle(context, users, uid, v),
         );
       },
     );
+  }
+
+  Future<void> _toggle(
+    BuildContext context,
+    UserRepository users,
+    String uid,
+    bool value,
+  ) async {
+    if (!value) {
+      // Just record the choice — the background service reacts on its own: it
+      // stops sharing your live location, but keeps running if it still needs to
+      // track your attendance (and stops entirely if there's nothing to do).
+      await users.savePrefs(uid, {'shareLocation': false});
+      return;
+    }
+
+    // Turning on: get permissions first, then start the service.
+    final ok = await LocationSharingService.requestPermissions();
+    if (!ok) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Location permission is required to share your location.'),
+        ));
+      }
+      return;
+    }
+    await users.savePrefs(uid, {'shareLocation': true});
+    await LocationSharingService.enable();
+
+    // For the app-closed case, "Allow all the time" is required — guide the
+    // user to settings if they only granted while-in-use.
+    if (!await LocationSharingService.hasAlwaysLocation() && context.mounted) {
+      await _promptAlwaysLocation(context);
+    }
+  }
+
+  Future<void> _promptAlwaysLocation(BuildContext context) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keep sharing when the app is closed'),
+        content: const Text(
+          'To let others see your location even when GeoFens is closed, set '
+          'Location permission to "Allow all the time".\n\n'
+          'Sharing still works while the app is open — this just makes it work '
+          'in the background too.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Open settings'),
+          ),
+        ],
+      ),
+    );
+    if (go == true) await openAppSettings();
   }
 }

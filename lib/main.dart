@@ -18,6 +18,7 @@ import 'core/state/auth_controller.dart';
 import 'core/theme/theme_controller.dart';
 import 'mobile/data/mock_store.dart';
 import 'mobile/geofencing/live_share_service.dart';
+import 'mobile/geofencing/location_sharing_service.dart';
 import 'mobile/mobile_app.dart';
 import 'mobile/state/tracking_controller.dart';
 
@@ -30,6 +31,11 @@ Future<void> main() async {
   // Local notifications (clock-in/out confirmations) + FCM background handler.
   await NotificationService.init();
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
+  // Always-on location sharing foreground service (streams to watchers even
+  // when the app is swiped away / rebooted). Wired here; started once the
+  // signed-in user has sharing enabled.
+  await LocationSharingService.init();
 
   final themeController = ThemeController();
   await themeController.load();

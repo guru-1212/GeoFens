@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Location + geofencing (background location is required for geofence
          transitions to fire while the app is backgrounded/killed). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
@@ -48,6 +49,14 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- flutter_background_service's foreground service must declare the
+             "location" type on Android 14+ (it streams GPS for live sharing). We
+             merge the attribute onto the plugin's own service declaration. -->
+        <service
+            android:name="id.flutter.flutter_background_service.BackgroundService"
+            android:foregroundServiceType="location"
+            tools:node="merge" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

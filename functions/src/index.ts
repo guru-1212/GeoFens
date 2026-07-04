@@ -278,20 +278,31 @@ export const onShareWrite = onDocumentWritten(
 );
 
 /**
- * Feature 1 — live-share wake. When an admin opens the live map, the app sets
- * `liveShare/{uid}.active = true`. This sends a high-priority data message to
- * that user's device so a dozing app reconnects its Firestore listener and
- * starts streaming location promptly. (On Android a fully-killed app is not
- * guaranteed to wake; keeping the app backgrounded is most reliable.)
+ * Feature 1 — live-share wake. Wakes the tracked phone so it pushes ONE fresh
+ * GPS fix even when its app is backgrounded or terminated. Fires when:
+ *   - the watcher opens the live map (share goes active), or
+ *   - the watcher taps Refresh (`refreshAt` advances).
+ * Sends a high-priority DATA message (`kind: live_refresh`); the device's
+ * background FCM handler grabs a position and writes `userLocations/{uid}`.
+ *
+ * A share going inactive needs no push — an app that's listening stops on its
+ * own, and a killed app has nothing to stop. (On Android a force-stopped or
+ * OEM-"restricted" app still won't wake; a backgrounded/recently-swiped app is
+ * the reliable case.)
  */
 export const onLiveShareWrite = onDocumentWritten(
   "liveShare/{uid}",
   async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();
+
     const wasActive = before?.active === true;
     const isActive = after?.active === true;
-    if (wasActive === isActive) return; // no active-state change
+    const beforeRefresh = before?.refreshAt?.toMillis?.() ?? 0;
+    const afterRefresh = after?.refreshAt?.toMillis?.() ?? 0;
+
+    const wake = (isActive && !wasActive) || afterRefresh > beforeRefresh;
+    if (!wake) return;
 
     const uid = event.params.uid as string;
     let token: string | undefined;
@@ -305,7 +316,7 @@ export const onLiveShareWrite = onDocumentWritten(
 
     await admin.messaging().send({
       token,
-      data: {kind: "live_share", active: isActive ? "1" : "0"},
+      data: {kind: "live_refresh", uid},
       android: {priority: "high"},
     });
   }

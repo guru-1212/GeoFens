@@ -61,6 +61,7 @@ dependencies:
   excel: ^4.0.6
   path_provider: ^2.1.4
   share_plus: ^10.1.4
+  flutter_background_service: ^5.1.0
 
 dev_dependencies:
   flutter_test:

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/models/app_user.dart';
 import '../../../core/services/messaging_service.dart';
 import '../../data/mock_store.dart';
-import '../../geofencing/live_share_service.dart';
+import '../../geofencing/location_sharing_service.dart';
 import '../../state/tracking_controller.dart';
 import '../../widgets/glass.dart';
 import '../home/home_dashboard_screen.dart';
@@ -39,8 +39,11 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
       final tracking = context.read<TrackingController>();
       tracking.bind(widget.user.uid);
       context.read<MessagingService>().bind(widget.user.uid);
-      // Listen for on-demand live-share requests from the admin (Feature 1).
-      context.read<LiveShareService>().bind(widget.user.uid);
+      // Start the always-on tracking foreground service (auto attendance + live
+      // sharing). It self-manages: clocks in/out against your places, streams to
+      // watchers while sharing is on, and keeps running even when the app is
+      // later swiped away. It stops itself if there's nothing to do.
+      LocationSharingService.enable();
       // Give the geofence stream a moment to load, then run a foreground
       // clock-in check (catches OS geofence triggers that don't fire indoors).
       Future.delayed(const Duration(seconds: 3), () {
@@ -62,6 +65,9 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // Leaving the signed-in shell (sign-out) stops location sharing. Process
+    // death does NOT call this, so the service keeps running when backgrounded.
+    LocationSharingService.disable();
     super.dispose();
   }
 
