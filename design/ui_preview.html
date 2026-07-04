@@ -1,0 +1,650 @@
+<title>GeoFens — Interactive Prototype</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --font:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    --mono:"Cascadia Code","SF Mono",ui-monospace,Consolas,monospace;
+    --ground:#e9edf6; --ground-2:#dfe5f1; --ink:#0c1326; --muted:#59627a; --faint:#8a93ab; --line:#dde3ef;
+    --accent:#2e6bff; --accent-ink:#1b4fd6; --accent-weak:rgba(46,107,255,.12);
+    --good:#0aa968; --good-weak:rgba(10,169,104,.14); --warn:#e88b12; --warn-weak:rgba(232,139,18,.14);
+    --screen:#f5f7fc; --card:#fff; --card-2:#eef2fa; --card-line:#e7ecf6;
+    --map-bg:#e5ecf8; --map-grid:rgba(46,107,255,.10); --map-road:#fff;
+    --shadow:0 30px 70px -30px rgba(12,19,38,.5); --shadow-sm:0 8px 24px -14px rgba(12,19,38,.4);
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --ground:#060a15; --ground-2:#0a1122; --ink:#eaf0ff; --muted:#98a3c0; --faint:#6d7899; --line:rgba(255,255,255,.08);
+    --accent:#5182ff; --accent-ink:#7aa0ff; --accent-weak:rgba(81,130,255,.16);
+    --good:#25d489; --good-weak:rgba(37,212,137,.16); --warn:#f5a524; --warn-weak:rgba(245,165,36,.16);
+    --screen:#0a1120; --card:#111a2e; --card-2:#0d1524; --card-line:rgba(255,255,255,.07);
+    --map-bg:#0c1526; --map-grid:rgba(120,150,255,.09); --map-road:#1a2740;
+    --shadow:0 34px 80px -30px rgba(0,0,0,.85); --shadow-sm:0 10px 30px -18px rgba(0,0,0,.8);
+  }}
+  :root[data-theme="dark"]{
+    --ground:#060a15; --ground-2:#0a1122; --ink:#eaf0ff; --muted:#98a3c0; --faint:#6d7899; --line:rgba(255,255,255,.08);
+    --accent:#5182ff; --accent-ink:#7aa0ff; --accent-weak:rgba(81,130,255,.16);
+    --good:#25d489; --good-weak:rgba(37,212,137,.16); --warn:#f5a524; --warn-weak:rgba(245,165,36,.16);
+    --screen:#0a1120; --card:#111a2e; --card-2:#0d1524; --card-line:rgba(255,255,255,.07);
+    --map-bg:#0c1526; --map-grid:rgba(120,150,255,.09); --map-road:#1a2740;
+    --shadow:0 34px 80px -30px rgba(0,0,0,.85); --shadow-sm:0 10px 30px -18px rgba(0,0,0,.8);
+  }
+  :root[data-theme="light"]{
+    --ground:#e9edf6; --ground-2:#dfe5f1; --ink:#0c1326; --muted:#59627a; --faint:#8a93ab; --line:#dde3ef;
+    --accent:#2e6bff; --accent-ink:#1b4fd6; --accent-weak:rgba(46,107,255,.12);
+    --good:#0aa968; --good-weak:rgba(10,169,104,.14); --warn:#e88b12; --warn-weak:rgba(232,139,18,.14);
+    --screen:#f5f7fc; --card:#fff; --card-2:#eef2fa; --card-line:#e7ecf6;
+    --map-bg:#e5ecf8; --map-grid:rgba(46,107,255,.10); --map-road:#fff;
+    --shadow:0 30px 70px -30px rgba(12,19,38,.5); --shadow-sm:0 8px 24px -14px rgba(12,19,38,.4);
+  }
+  *{box-sizing:border-box}
+  body{margin:0}
+  .wrap{font-family:var(--font);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1100px 620px at 82% -8%,var(--accent-weak),transparent 60%),
+      radial-gradient(900px 520px at 6% 4%,color-mix(in srgb,var(--good) 12%,transparent),transparent 55%),
+      linear-gradient(180deg,var(--ground-2),var(--ground));
+    display:flex;flex-direction:column;align-items:center;padding:26px 16px 48px}
+  .tnum{font-variant-numeric:tabular-nums}
+
+  .pagehead{width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:6px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .glyph{width:44px;height:44px;border-radius:13px;background:linear-gradient(150deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#7c3aed));display:grid;place-items:center;box-shadow:0 12px 26px -12px var(--accent)}
+  .brand h1{margin:0;font-size:22px;letter-spacing:-.02em}
+  .brand p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+  .toggle{appearance:none;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);color:var(--ink);
+    width:44px;height:44px;border-radius:13px;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(8px);transition:transform .15s,border-color .15s}
+  .toggle:hover{transform:translateY(-1px);border-color:var(--accent)}
+  .toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .toggle .moon{display:none}
+  :root[data-theme="dark"] .toggle .moon{display:block}:root[data-theme="dark"] .toggle .sun{display:none}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .toggle .moon{display:block}:root:not([data-theme="light"]) .toggle .sun{display:none}}
+  .hint{color:var(--muted);font-size:13px;margin:2px 0 18px;text-align:center;max-width:520px}
+  .hint b{color:var(--accent-ink)}
+
+  /* PHONE */
+  .frame{position:relative;border-radius:46px;padding:12px;background:linear-gradient(160deg,#20283a,#0a0e18);
+    box-shadow:var(--shadow),inset 0 0 0 1px rgba(255,255,255,.06)}
+  .island{position:absolute;top:22px;left:50%;transform:translateX(-50%);width:96px;height:28px;background:#05070d;border-radius:999px;z-index:20}
+  .screen{position:relative;width:340px;height:678px;border-radius:36px;overflow:hidden;background:var(--screen);color:var(--ink)}
+
+  .view{position:absolute;inset:0;display:none;flex-direction:column}
+  .view.active{display:flex}
+  .sbar{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 4px;font-size:12.5px;font-weight:600;flex:0 0 auto}
+  .sbar .ic{display:flex;gap:6px;align-items:center}
+  .sbar svg{width:15px;height:15px}
+  .body{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 16px 14px;scrollbar-width:none}
+  .body::-webkit-scrollbar{display:none}
+  .apptop{display:flex;align-items:center;justify-content:space-between;padding:8px 2px 14px}
+  .apptop .hi{font-size:11px;color:var(--muted)}
+  .apptop .nm{font-size:18px;font-weight:700;letter-spacing:-.02em;margin-top:1px}
+  .apptop .back{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .apptop .back svg{width:22px;height:22px}
+  .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(145deg,var(--accent),#7c3aed);display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:0 0 auto;cursor:pointer}
+
+  .c{background:var(--card);border:1px solid var(--card-line);border-radius:18px;padding:15px}
+  .c+.c{margin-top:11px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:5px 11px;border-radius:999px}
+  .pill.on{background:var(--good-weak);color:var(--good)}
+  .pill.off{background:var(--accent-weak);color:var(--accent-ink)}
+  .lbl{text-transform:uppercase;letter-spacing:.12em;font-size:9.5px;font-weight:700;color:var(--faint)}
+  .muted{color:var(--muted)}
+  .dot-live{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+  .btn{border:none;border-radius:14px;padding:13px;width:100%;font:700 14.5px var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,filter .12s}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.ghost{background:var(--card-2);color:var(--ink)}
+  .btn.danger{background:var(--warn-weak);color:var(--warn)}
+  .btn svg{width:18px;height:18px}
+
+  /* donut */
+  .donutrow{display:flex;align-items:center;gap:16px}
+  .donut{width:112px;height:112px;flex:0 0 auto}
+  .donut .track{fill:none;stroke:var(--card-2);stroke-width:11}
+  .donut .val{fill:none;stroke:var(--accent);stroke-width:11;stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px;transition:stroke-dashoffset .6s ease}
+  .donut .big{font:700 21px/1 var(--mono);fill:var(--ink)}
+  .donut .sm{font:600 9px var(--font);fill:var(--muted)}
+
+  .bars{display:flex;align-items:flex-end;gap:8px;height:76px;margin-top:12px}
+  .bars .b{flex:1;background:var(--card-2);border-radius:6px 6px 3px 3px;position:relative;overflow:hidden}
+  .bars .b i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 60%,#7c3aed));border-radius:6px;transition:height .5s}
+  .bars .b.today i{background:linear-gradient(var(--good),color-mix(in srgb,var(--good) 70%,#0aa968))}
+  .barsx{display:flex;gap:8px;margin-top:6px}.barsx span{flex:1;text-align:center;font-size:9px;color:var(--faint);font-weight:600}
+
+  .stat2{display:flex;gap:11px}.stat2 .c{flex:1;padding:13px}
+  .v{font:700 19px/1 var(--mono);margin-top:6px}.v small{font-size:11px;color:var(--muted);font-weight:600}
+
+  /* map */
+  .mapwrap{position:relative;border-radius:16px;overflow:hidden;height:212px;border:1px solid var(--card-line)}
+  .map{display:block;width:100%;height:100%}
+  .locbtn{position:absolute;right:10px;bottom:10px;background:var(--card);color:var(--accent-ink);border:1px solid var(--card-line);border-radius:11px;
+    padding:9px 12px;font:700 11.5px var(--font);display:flex;gap:6px;align-items:center;box-shadow:var(--shadow-sm);cursor:pointer}
+  .locbtn:active{transform:scale(.97)}.locbtn svg{width:14px;height:14px}
+  .coords{position:absolute;left:10px;top:10px;background:color-mix(in srgb,var(--card) 85%,transparent);border:1px solid var(--card-line);
+    border-radius:9px;padding:5px 9px;font:600 10px var(--mono);color:var(--muted)}
+  .ripple{transform-origin:center;animation:rip 2.6s ease-out infinite}
+  @keyframes rip{0%{transform:scale(.55);opacity:.5}100%{transform:scale(1.18);opacity:0}}
+  .pinG{transition:transform .5s cubic-bezier(.2,1.2,.4,1)}
+
+  .fieldwrap{display:flex;align-items:center;gap:9px;background:var(--card-2);border:1px solid var(--card-line);border-radius:12px;padding:2px 12px}
+  .fieldwrap svg{width:16px;height:16px;color:var(--muted);flex:0 0 auto}
+  input.f,.f{border:none;background:transparent;outline:none;color:var(--ink);font:600 13.5px var(--font);padding:12px 0;width:100%}
+  input.f::placeholder{color:var(--faint);font-weight:500}
+  .selchips{display:flex;gap:7px;margin-top:11px;flex-wrap:wrap}
+  .sc{font-size:11.5px;font-weight:600;padding:7px 11px;border-radius:999px;border:1px solid var(--card-line);color:var(--muted);display:inline-flex;gap:5px;align-items:center;cursor:pointer;transition:.15s}
+  .sc svg{width:12px;height:12px}
+  .sc.act{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .rowb{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:var(--card-2);margin-top:10px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--accent);box-shadow:var(--shadow-sm);cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid var(--accent);cursor:pointer}
+  .cols{display:flex;gap:9px;margin-top:14px}
+  .cols i{width:24px;height:24px;border-radius:50%;cursor:pointer;transition:transform .12s}
+  .cols i:hover{transform:scale(1.12)}
+  .cols i.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+
+  /* places list */
+  .placeCard{display:flex;align-items:center;gap:12px;padding:13px 14px;background:var(--card);border:1px solid var(--card-line);border-radius:16px;margin-top:10px;cursor:pointer;transition:border-color .15s,transform .12s}
+  .placeCard:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--card-line));transform:translateY(-1px)}
+  .placeCard .pic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto}
+  .placeCard .pic svg{width:20px;height:20px;color:#fff}
+  .placeCard .info{flex:1;min-width:0}
+  .placeCard .info b{font-size:14px}
+  .placeCard .info span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .sw{width:38px;height:22px;border-radius:999px;background:var(--card-2);position:relative;flex:0 0 auto;cursor:pointer;transition:background .2s}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .sw.on{background:var(--good)}.sw.on::after{transform:translateX(16px)}
+
+  /* heatmap + seg + sessions */
+  .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px}
+  .heat span{aspect-ratio:1;border-radius:4px;background:var(--card-2)}
+  .heat span[data-l="1"]{background:color-mix(in srgb,var(--accent) 28%,var(--card-2))}
+  .heat span[data-l="2"]{background:color-mix(in srgb,var(--accent) 52%,var(--card-2))}
+  .heat span[data-l="3"]{background:color-mix(in srgb,var(--accent) 78%,var(--card-2))}
+  .heat span[data-l="4"]{background:var(--accent)}
+  .seg{display:flex;background:var(--card-2);border-radius:12px;padding:4px;margin:12px 0}
+  .seg b{flex:1;text-align:center;font-size:12px;font-weight:600;color:var(--muted);padding:8px;border-radius:9px;cursor:pointer;transition:.15s}
+  .seg b.act{background:var(--card);color:var(--ink);box-shadow:var(--shadow-sm)}
+  .sess{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--card-line)}
+  .sess:first-of-type{border-top:none}
+  .sess .d{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .sess .t{flex:1}.sess .t b{font-size:12.5px}.sess .t span{display:block;font-size:10.5px;color:var(--muted)}
+  .sess .h{font:700 12.5px var(--mono);color:var(--accent-ink)}
+
+  /* profile */
+  .phead{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 0 4px}
+  .bigav{width:78px;height:78px;border-radius:50%;background:linear-gradient(145deg,var(--accent),#7c3aed);display:grid;place-items:center;color:#fff;font:700 28px var(--font);box-shadow:0 12px 26px -12px var(--accent)}
+  .phead h4{margin:12px 0 3px;font-size:19px;letter-spacing:-.02em}
+  .rows .r{display:flex;align-items:center;gap:12px;padding:13px 2px;border-top:1px solid var(--card-line);font-size:13.5px;font-weight:600;cursor:pointer}
+  .rows .r:first-child{border-top:none}
+  .rows .r>svg{width:18px;height:18px;color:var(--accent)}
+  .rows .r .chev{margin-left:auto;color:var(--faint);display:flex}.rows .r .chev svg{width:16px;height:16px}
+  .segsm{display:flex;gap:6px;margin-left:auto}
+  .segsm b{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--card-line);border-radius:8px;padding:5px 9px;cursor:pointer}
+  .segsm b.act{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* login */
+  .login{flex:1;display:flex;flex-direction:column;justify-content:center;padding:26px 26px 34px;gap:16px}
+  .login .lg{width:64px;height:64px;border-radius:19px;background:linear-gradient(150deg,var(--accent),#7c3aed);display:grid;place-items:center;box-shadow:0 16px 34px -14px var(--accent)}
+  .login h2{margin:6px 0 2px;font-size:26px;letter-spacing:-.02em}
+  .login p{margin:0;color:var(--muted);font-size:13.5px}
+  .rolepick{display:flex;gap:8px;margin-top:4px}
+  .rolepick b{flex:1;text-align:center;font-size:12.5px;font-weight:600;color:var(--muted);border:1px solid var(--card-line);border-radius:12px;padding:11px;cursor:pointer;transition:.15s}
+  .rolepick b.act{background:var(--accent-weak);color:var(--accent-ink);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+
+  /* tabbar */
+  .tabs{display:flex;justify-content:space-around;align-items:center;padding:10px 6px 16px;border-top:1px solid var(--card-line);background:var(--card);flex:0 0 auto}
+  .tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;font-weight:600;color:var(--faint);cursor:pointer;padding:2px 10px;border-radius:10px}
+  .tabs a.act{color:var(--accent)}
+  .tabs svg{width:22px;height:22px}
+
+  .fab{position:absolute;right:16px;bottom:82px;width:52px;height:52px;border-radius:17px;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px -10px var(--accent);cursor:pointer;z-index:8}
+  .fab svg{width:24px;height:24px}
+
+  /* toast */
+  #toast{position:absolute;left:50%;bottom:92px;transform:translate(-50%,16px);background:var(--ink);color:var(--screen);
+    font:600 12.5px var(--font);padding:11px 16px;border-radius:12px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.28s;z-index:40;max-width:80%;text-align:center;display:flex;gap:8px;align-items:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast svg{width:16px;height:16px;color:var(--good)}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:400px){.screen{width:88vw}.frame{padding:9px}}
+</style>
+
+<div class="wrap">
+  <div class="pagehead">
+    <div class="brand">
+      <div class="glyph"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/></svg></div>
+      <div><h1>GeoFens</h1><p>Interactive prototype · tap anything</p></div>
+    </div>
+    <button class="toggle" id="tg" aria-label="Toggle light / dark">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    </button>
+  </div>
+  <div class="hint">Sign in, tap <b>Clock in</b>, add a <b>place</b> on the map, switch the bottom tabs — it's all wired with dummy data.</div>
+
+  <div class="frame">
+    <div class="island"></div>
+    <div class="screen">
+
+      <!-- ===== LOGIN ===== -->
+      <div class="view active" id="v-login">
+        <div class="sbar"><span class="tnum">9:41</span><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3V9H7zM12 20h3V4h-3zM17 20h3v-8h-3z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+        <div class="login">
+          <div class="lg"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/></svg></div>
+          <div><h2>Welcome back</h2><p>Sign in to GeoFens to start tracking.</p></div>
+          <div class="fieldwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg><input class="f" id="email" type="email" value="shikhar.k@inspireinfosol.com"></div>
+          <div class="fieldwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><input class="f" id="pass" type="password" value="password"></div>
+          <div>
+            <div class="lbl" style="margin-bottom:8px">Sign in as</div>
+            <div class="rolepick">
+              <b class="act" data-role="user">Employee</b>
+              <b data-role="admin">Admin</b>
+            </div>
+          </div>
+          <button class="btn primary" id="signIn">Sign in <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+
+      <!-- ===== HOME / DASHBOARD ===== -->
+      <div class="view" id="v-home">
+        <div class="sbar"><span class="tnum">9:41</span><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3V9H7zM12 20h3V4h-3zM17 20h3v-8h-3z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+        <div class="body">
+          <div class="apptop">
+            <div><div class="hi">Saturday, 4 July</div><div class="nm">Good morning, Shikhar</div></div>
+            <div class="av" data-nav="profile">S</div>
+          </div>
+          <div class="c">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="lbl">Today</span>
+              <span class="pill on" id="statusPill"><span class="dot-live"></span> On site · Office</span>
+            </div>
+            <div class="donutrow" style="margin-top:10px">
+              <svg class="donut" viewBox="0 0 120 120">
+                <circle class="track" cx="60" cy="60" r="52"/>
+                <circle class="val" id="donutVal" cx="60" cy="60" r="52" stroke-dasharray="327" stroke-dashoffset="327"/>
+                <text class="big" id="donutBig" x="60" y="58" text-anchor="middle">0:00</text>
+                <text class="sm" x="60" y="72" text-anchor="middle">of 8h goal</text>
+              </svg>
+              <div style="flex:1">
+                <div class="lbl">Since</div><div class="tnum" id="sinceTxt" style="font:700 15px var(--mono);margin:3px 0 10px">08:32 AM</div>
+                <div class="lbl">Break</div><div class="tnum" style="font:700 15px var(--mono);margin-top:3px">42m</div>
+              </div>
+            </div>
+            <button class="btn primary" id="clockBtn" style="margin-top:14px"></button>
+          </div>
+          <div class="c">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl">This week</span><b class="tnum" style="font-size:13px">32h 05m</b></div>
+            <div class="bars">
+              <div class="b"><i style="height:62%"></i></div><div class="b"><i style="height:78%"></i></div><div class="b"><i style="height:70%"></i></div>
+              <div class="b"><i style="height:88%"></i></div><div class="b"><i style="height:54%"></i></div><div class="b today"><i style="height:77%"></i></div><div class="b"><i style="height:8%"></i></div>
+            </div>
+            <div class="barsx"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+          </div>
+          <div class="stat2" style="margin-top:11px">
+            <div class="c"><span class="lbl">Streak</span><div class="v tnum">5<small> days</small></div></div>
+            <div class="c"><span class="lbl">This month</span><div class="v tnum">128<small>h</small></div></div>
+          </div>
+        </div>
+        <div class="tabs" data-tabs></div>
+      </div>
+
+      <!-- ===== PLACES ===== -->
+      <div class="view" id="v-places">
+        <div class="sbar"><span class="tnum">9:41</span><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3V9H7zM12 20h3V4h-3zM17 20h3v-8h-3z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+        <div class="body">
+          <div class="apptop"><div><div class="hi">Auto clock-in zones</div><div class="nm">My places</div></div></div>
+          <div class="c" style="padding:13px 15px;display:flex;gap:11px;align-items:center;background:var(--accent-weak);border-color:transparent">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
+            <span style="font-size:12.5px;color:var(--accent-ink);font-weight:600">Arriving at any active place clocks you in automatically.</span>
+          </div>
+          <div id="placeList"></div>
+        </div>
+        <div class="fab" data-nav="setloc-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+        <div class="tabs" data-tabs></div>
+      </div>
+
+      <!-- ===== SET LOCATION ===== -->
+      <div class="view" id="v-setloc">
+        <div class="sbar"><span class="tnum">9:41</span><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3V9H7zM12 20h3V4h-3zM17 20h3v-8h-3z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+        <div class="body">
+          <div class="apptop"><div class="back" data-nav="places"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg><div class="nm" id="setTitle">New place</div></div></div>
+          <div class="mapwrap">
+            <svg class="map" viewBox="0 0 300 212" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="var(--map-grid)" stroke-width="1"/></pattern>
+                <radialGradient id="geo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></radialGradient>
+              </defs>
+              <rect width="300" height="212" fill="var(--map-bg)"/><rect width="300" height="212" fill="url(#grid)"/>
+              <path d="M-10 150 H120 L150 96 H310" fill="none" stroke="var(--map-road)" stroke-width="9" stroke-linecap="round"/>
+              <path d="M78 -10 V92 L118 132 V222" fill="none" stroke="var(--map-road)" stroke-width="7" stroke-linecap="round"/>
+              <path d="M220 -10 V222" fill="none" stroke="var(--map-road)" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+              <circle id="geoCircle" cx="150" cy="102" r="46" fill="url(#geo)"/>
+              <circle id="ripple" class="ripple" cx="150" cy="102" r="46" fill="none" stroke="var(--accent)" stroke-width="2"/>
+              <circle id="ring" cx="150" cy="102" r="46" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 6"/>
+              <g class="pinG" id="pinG" transform="translate(150 102)">
+                <path id="pinPath" d="M0 -30a12 12 0 0 1 12 12c0 9-12 22-12 22s-12-13-12-22a12 12 0 0 1 12-12Z" fill="var(--accent)" stroke="#fff" stroke-width="2"/>
+                <circle cx="0" cy="-18" r="4.5" fill="#fff"/>
+              </g>
+            </svg>
+            <div class="coords" id="coords">Lat 12.97160 · Lng 77.59460</div>
+            <div class="locbtn" id="useLoc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke-linecap="round"/><circle cx="12" cy="12" r="8"/></svg> Use current location</div>
+          </div>
+          <div class="c" style="margin-top:11px">
+            <div class="lbl" style="margin-bottom:8px">Name</div>
+            <div class="fieldwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg><input class="f" id="placeName" placeholder="e.g. HQ Office" value="Office"></div>
+            <div class="selchips" id="presetChips">
+              <span class="sc act" data-name="Office" data-type="office" data-color="#2e6bff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/></svg>Office</span>
+              <span class="sc" data-name="Home" data-type="home" data-color="#0aa968"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Home</span>
+              <span class="sc" data-name="Gym" data-type="gym" data-color="#e88b12"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7v10M18 7v10M4 9h4M16 9h4M8 12h8"/></svg>Gym</span>
+              <span class="sc" data-name="Client site" data-type="client" data-color="#a855f7"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>Client</span>
+            </div>
+            <div class="rowb"><span class="lbl">Radius</span><b class="tnum" id="radiusVal" style="font-size:12.5px">120 m</b></div>
+            <input type="range" id="radius" min="40" max="300" value="120" step="10">
+            <div class="lbl" style="margin-top:16px">Circle color</div>
+            <div class="cols" id="colorPick">
+              <i class="sel" data-color="#2e6bff" style="background:#2e6bff"></i>
+              <i data-color="#0aa968" style="background:#0aa968"></i>
+              <i data-color="#e88b12" style="background:#e88b12"></i>
+              <i data-color="#a855f7" style="background:#a855f7"></i>
+              <i data-color="#ec4899" style="background:#ec4899"></i>
+              <i data-color="#00b8d4" style="background:#00b8d4"></i>
+            </div>
+            <button class="btn primary" id="saveLoc" style="margin-top:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg> Save place</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== HOURS ===== -->
+      <div class="view" id="v-hours">
+        <div class="sbar"><span class="tnum">9:41</span><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3V9H7zM12 20h3V4h-3zM17 20h3v-8h-3z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+        <div class="body">
+          <div class="apptop"><div><div class="hi">Timesheet</div><div class="nm">My hours</div></div></div>
+          <div class="stat2">
+            <div class="c" style="padding:12px"><span class="lbl">Today</span><div class="v tnum" id="hToday">6:12</div></div>
+            <div class="c" style="padding:12px"><span class="lbl">Week</span><div class="v tnum">32h</div></div>
+            <div class="c" style="padding:12px"><span class="lbl">Month</span><div class="v tnum">128h</div></div>
+          </div>
+          <div class="seg" id="hoursSeg"><b class="act" data-g="Daily">Daily</b><b data-g="Weekly">Weekly</b><b data-g="Monthly">Monthly</b></div>
+          <div class="c">
+            <span class="lbl" id="heatTitle">July · activity</span>
+            <div class="heat">
+              <span data-l="2"></span><span data-l="3"></span><span data-l="1"></span><span data-l="4"></span><span data-l="2"></span><span data-l="0"></span><span data-l="0"></span>
+              <span data-l="3"></span><span data-l="4"></span><span data-l="2"></span><span data-l="3"></span><span data-l="4"></span><span data-l="1"></span><span data-l="0"></span>
+              <span data-l="2"></span><span data-l="3"></span><span data-l="3"></span><span data-l="2"></span><span data-l="4"></span><span data-l="0"></span><span data-l="1"></span>
+              <span data-l="4"></span><span data-l="2"></span><span data-l="3"></span><span data-l="1"></span><span data-l="2"></span><span data-l="0"></span><span data-l="0"></span>
+            </div>
+          </div>
+          <div class="c">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl">Recent sessions</span><span style="font-size:11px;color:var(--accent-ink);font-weight:700;cursor:pointer" id="exportBtn">Export ↓</span></div>
+            <div style="margin-top:6px">
+              <div class="sess"><span class="d" style="background:var(--accent)"></span><div class="t"><b>Office</b><span>Today · 08:32 → now · auto</span></div><span class="h">6:12</span></div>
+              <div class="sess"><span class="d" style="background:var(--warn)"></span><div class="t"><b>Gym</b><span>Yesterday · 18:04 → 19:11</span></div><span class="h">1:07</span></div>
+              <div class="sess"><span class="d" style="background:var(--accent)"></span><div class="t"><b>Office</b><span>Thu · 09:01 → 17:46</span></div><span class="h">8:45</span></div>
+              <div class="sess"><span class="d" style="background:var(--good)"></span><div class="t"><b>Home</b><span>Wed · 20:10 → 22:40 · remote</span></div><span class="h">2:30</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="tabs" data-tabs></div>
+      </div>
+
+      <!-- ===== PROFILE ===== -->
+      <div class="view" id="v-profile">
+        <div class="sbar"><span class="tnum">9:41</span><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3V9H7zM12 20h3V4h-3zM17 20h3v-8h-3z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+        <div class="body">
+          <div class="phead"><div class="bigav">S</div><h4>Shikhar Kumar</h4><span class="pill off" id="roleChip">Employee · Inspire Infosol</span></div>
+          <div class="stat2" style="margin-top:14px">
+            <div class="c" style="padding:12px"><span class="lbl">Weekly goal</span><div class="v tnum">32<small>/40h</small></div></div>
+            <div class="c" style="padding:12px"><span class="lbl">Places</span><div class="v tnum" id="placeCount">3</div></div>
+          </div>
+          <div class="c" style="margin-top:11px">
+            <div class="rows">
+              <div class="r" data-nav="places"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/></svg>My locations <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span></div>
+              <div class="r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>Notifications <span class="sw on" data-sw></span></div>
+              <div class="r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12a9 9 0 0 0 9 9V3a9 9 0 0 0-9 9Z"/></svg>Appearance
+                <div class="segsm" id="themeSeg"><b data-th="light">Light</b><b data-th="dark">Dark</b><b class="act" data-th="auto">Auto</b></div>
+              </div>
+              <div class="r" id="exportRow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h12l4 4v12H4zM8 4v6h8"/></svg>Export timesheet <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span></div>
+              <div class="r" id="signOut" style="color:var(--warn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--warn)"><path d="M9 21H5V3h4M14 8l4 4-4 4M18 12H9"/></svg>Sign out</div>
+            </div>
+          </div>
+        </div>
+        <div class="tabs" data-tabs></div>
+      </div>
+
+      <!-- ===== ADMIN (bonus) ===== -->
+      <div class="view" id="v-admin">
+        <div class="sbar"><span class="tnum">9:41</span><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-4H2zM7 20h3V9H7zM12 20h3V4h-3zM17 20h3v-8h-3z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+        <div class="body">
+          <div class="apptop"><div><div class="hi">Admin dashboard</div><div class="nm">Team overview</div></div><div class="av" id="adminOut">A</div></div>
+          <div class="stat2">
+            <div class="c" style="padding:13px"><span class="lbl">On site now</span><div class="v tnum" style="color:var(--good)">7</div></div>
+            <div class="c" style="padding:13px"><span class="lbl">Employees</span><div class="v tnum">14</div></div>
+          </div>
+          <div class="c" style="margin-top:11px">
+            <span class="lbl">Live · who's clocked in</span>
+            <div style="margin-top:8px">
+              <div class="sess"><span class="d" style="background:var(--good)"></span><div class="t"><b>Aisha Khan</b><span>Office · since 08:15</span></div><span class="h">1:26</span></div>
+              <div class="sess"><span class="d" style="background:var(--good)"></span><div class="t"><b>Rohit Verma</b><span>Client site · since 09:02</span></div><span class="h">0:39</span></div>
+              <div class="sess"><span class="d" style="background:var(--warn)"></span><div class="t"><b>Meera Nair</b><span>Warehouse · since 07:40</span></div><span class="h">2:01</span></div>
+              <div class="sess"><span class="d" style="background:var(--faint)"></span><div class="t"><b>Sam Cole</b><span>Off · last seen 17:46</span></div><span class="h">—</span></div>
+            </div>
+          </div>
+          <div class="c" style="display:flex;gap:11px;align-items:center;cursor:pointer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M4 4h12l4 4v12H4z"/><path d="M8 13h8M8 17h5"/></svg>
+            <div style="flex:1"><b style="font-size:13.5px">Approve timesheets</b><div style="font-size:11.5px;color:var(--muted)">3 pending this week</div></div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          </div>
+          <button class="btn ghost" id="adminSignOut" style="margin-top:12px">Sign out</button>
+        </div>
+      </div>
+
+      <div id="toast"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement, $=function(s,c){return (c||document).querySelector(s)}, $$=function(s,c){return Array.prototype.slice.call((c||document).querySelectorAll(s))};
+
+  /* ---------- theme ---------- */
+  function setTheme(mode){
+    if(mode==='auto'){ root.removeAttribute('data-theme'); }
+    else { root.setAttribute('data-theme',mode); }
+  }
+  $('#tg').addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme');
+    if(!cur){ cur=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'; }
+    setTheme(cur==='dark'?'light':'dark');
+    syncThemeSeg();
+  });
+  function syncThemeSeg(){
+    var cur=root.getAttribute('data-theme')||'auto';
+    $$('#themeSeg b').forEach(function(b){ b.classList.toggle('act', b.dataset.th===cur); });
+  }
+
+  /* ---------- state ---------- */
+  var GOAL=8*3600;
+  var state={
+    role:'user', clockedIn:true, clockSite:'Office',
+    baseTodaySec:5*3600+30*60,           // accrued before live session
+    sessionStart:Date.now()-42*60*1000,  // live session began 42m ago
+    places:[
+      {name:'Office', type:'office', radius:120, color:'#2e6bff', active:true},
+      {name:'Home',   type:'home',   radius:80,  color:'#0aa968', active:true},
+      {name:'Gym',    type:'gym',    radius:60,  color:'#e88b12', active:false}
+    ],
+    editIndex:-1, pickColor:'#2e6bff'
+  };
+
+  /* ---------- navigation ---------- */
+  var TAB_HTML='';
+  var tabDefs=[
+    {id:'home',label:'Home',icon:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>'},
+    {id:'places',label:'Places',icon:'<circle cx="12" cy="10" r="3"/><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/>'},
+    {id:'hours',label:'Hours',icon:'<path d="M3 20h18M6 20V9M11 20V4M16 20v-7M21 20v-3"/>'},
+    {id:'profile',label:'Profile',icon:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'}
+  ];
+  function tabMarkup(active){
+    return tabDefs.map(function(t){
+      return '<a data-nav="'+t.id+'" class="'+(t.id===active?'act':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">'+t.icon+'</svg>'+t.label+'</a>';
+    }).join('');
+  }
+  function show(view, tab){
+    $$('.view').forEach(function(v){ v.classList.remove('active'); });
+    $('#v-'+view).classList.add('active');
+    var activeTab = tab || view;
+    $$('.tabs[data-tabs]').forEach(function(t){ t.innerHTML=tabMarkup(activeTab); });
+    if(view==='home') refreshHome();
+    if(view==='places') renderPlaces();
+    if(view==='profile'){ $('#placeCount').textContent=state.places.length; syncThemeSeg(); }
+    $('.screen').scrollTop=0;
+    var b=$('#v-'+view+' .body'); if(b) b.scrollTop=0;
+  }
+  document.addEventListener('click',function(e){
+    var el=e.target.closest('[data-nav]'); if(!el) return;
+    var t=el.getAttribute('data-nav');
+    if(t==='setloc-new'){ openSetloc(-1); }
+    else if(t==='setloc'){ openSetloc(-1); }
+    else { show(t); }
+  });
+
+  /* ---------- clock in/out + home ---------- */
+  function fmt(sec){ sec=Math.max(0,Math.floor(sec)); var h=Math.floor(sec/3600), m=Math.floor(sec%3600/60); return h+':'+String(m).padStart(2,'0'); }
+  function todaySec(){ return state.baseTodaySec + (state.clockedIn ? (Date.now()-state.sessionStart)/1000 : 0); }
+  function refreshHome(){
+    var sec=todaySec(), pct=Math.min(1,sec/GOAL), C=326.7;
+    $('#donutVal').setAttribute('stroke-dashoffset', C*(1-pct));
+    $('#donutBig').textContent=fmt(sec);
+    $('#hToday').textContent=fmt(sec);
+    var pill=$('#statusPill'), btn=$('#clockBtn');
+    if(state.clockedIn){
+      pill.className='pill on'; pill.innerHTML='<span class="dot-live"></span> On site · '+state.clockSite;
+      $('#sinceTxt').textContent='08:32 AM';
+      btn.className='btn danger'; btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5V3h4M14 8l4 4-4 4M18 12H9"/></svg> Clock out';
+    } else {
+      pill.className='pill off'; pill.innerHTML='Not clocked in';
+      $('#sinceTxt').textContent='—';
+      btn.className='btn primary'; btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg> Clock in at Office';
+    }
+  }
+  $('#clockBtn').addEventListener('click',function(){
+    if(state.clockedIn){ state.baseTodaySec=todaySec(); state.clockedIn=false; toast('Clocked out · session saved'); }
+    else { state.clockedIn=true; state.sessionStart=Date.now(); toast('Clocked in at Office'); }
+    refreshHome();
+  });
+  setInterval(function(){ if($('#v-home').classList.contains('active') && state.clockedIn) refreshHome(); },1000);
+
+  /* ---------- places ---------- */
+  var typeIcon={
+    office:'<path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/>',
+    home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+    gym:'<path d="M6 7v10M18 7v10M4 9h4M16 9h4M8 12h8"/>',
+    client:'<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>'
+  };
+  function renderPlaces(){
+    var host=$('#placeList'); host.innerHTML='';
+    state.places.forEach(function(p,i){
+      var card=document.createElement('div'); card.className='placeCard';
+      card.innerHTML=
+        '<div class="pic" style="background:'+p.color+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">'+(typeIcon[p.type]||typeIcon.office)+'</svg></div>'+
+        '<div class="info"><b>'+p.name+'</b><span>'+p.radius+' m radius · '+(p.active?'tracking':'paused')+'</span></div>'+
+        '<div class="sw'+(p.active?' on':'')+'" data-sw></div>';
+      card.querySelector('.info').addEventListener('click',function(){ openSetloc(i); });
+      card.querySelector('.pic').addEventListener('click',function(){ openSetloc(i); });
+      card.querySelector('[data-sw]').addEventListener('click',function(ev){
+        ev.stopPropagation(); p.active=!p.active; renderPlaces(); toast(p.name+(p.active?' · tracking on':' · paused'));
+      });
+      host.appendChild(card);
+    });
+  }
+
+  /* ---------- set location ---------- */
+  function radiusToPx(m){ return 22 + m*0.22; }
+  function applyRadius(m){
+    var r=radiusToPx(m);
+    ['#geoCircle','#ring','#ripple'].forEach(function(s){ $(s).setAttribute('r', r); });
+    $('#radiusVal').textContent=m+' m';
+  }
+  function applyColor(c){
+    state.pickColor=c;
+    $('#pinPath').setAttribute('fill',c);
+    ['#geoCircle','#ring','#ripple'].forEach(function(s){ $(s).setAttribute('stroke', s==='#geoCircle'?'none':c); });
+    $$('#colorPick i').forEach(function(i){ i.classList.toggle('sel', i.dataset.color===c); });
+  }
+  function openSetloc(idx){
+    state.editIndex=idx;
+    var p = idx>=0 ? state.places[idx] : {name:'Office',type:'office',radius:120,color:'#2e6bff'};
+    $('#setTitle').textContent = idx>=0 ? 'Edit '+p.name : 'New place';
+    $('#placeName').value=p.name;
+    $('#radius').value=p.radius; applyRadius(p.radius);
+    applyColor(p.color);
+    $$('#presetChips .sc').forEach(function(c){ c.classList.toggle('act', c.dataset.type===p.type); });
+    show('setloc','places');
+  }
+  $('#radius').addEventListener('input',function(){ applyRadius(+this.value); });
+  $$('#colorPick i').forEach(function(i){ i.addEventListener('click',function(){ applyColor(i.dataset.color); }); });
+  $$('#presetChips .sc').forEach(function(c){
+    c.addEventListener('click',function(){
+      $$('#presetChips .sc').forEach(function(x){ x.classList.remove('act'); });
+      c.classList.add('act');
+      $('#placeName').value=c.dataset.name;
+      applyColor(c.dataset.color);
+    });
+  });
+  $('#useLoc').addEventListener('click',function(){
+    var lat=(12.90+Math.random()*0.12).toFixed(5), lng=(77.54+Math.random()*0.12).toFixed(5);
+    $('#coords').textContent='Lat '+lat+' · Lng '+lng;
+    var pin=$('#pinG'); pin.style.transform='translateY(-14px)';
+    setTimeout(function(){ pin.style.transform=''; },30);
+    toast('Centered on your current location');
+  });
+  $('#saveLoc').addEventListener('click',function(){
+    var name=$('#placeName').value.trim()||'Untitled';
+    var type=($('#presetChips .sc.act')||{dataset:{type:'office'}}).dataset.type;
+    var p={name:name,type:type,radius:+$('#radius').value,color:state.pickColor,active:true};
+    if(state.editIndex>=0){ p.active=state.places[state.editIndex].active; state.places[state.editIndex]=p; }
+    else { state.places.push(p); }
+    toast((state.editIndex>=0?'Updated ':'Saved ')+name+' · auto clock-in ready');
+    show('places');
+  });
+
+  /* ---------- hours segmented ---------- */
+  var heatTitles={Daily:'July · activity',Weekly:'Last 4 weeks',Monthly:'Last 6 months'};
+  $$('#hoursSeg b').forEach(function(b){
+    b.addEventListener('click',function(){
+      $$('#hoursSeg b').forEach(function(x){ x.classList.remove('act'); });
+      b.classList.add('act'); $('#heatTitle').textContent=heatTitles[b.dataset.g];
+    });
+  });
+  $('#exportBtn').addEventListener('click',function(){ toast('Timesheet exported (CSV)'); });
+  $('#exportRow').addEventListener('click',function(){ toast('Timesheet exported (CSV)'); });
+
+  /* ---------- profile / theme seg ---------- */
+  $$('#themeSeg b').forEach(function(b){ b.addEventListener('click',function(e){ e.stopPropagation(); setTheme(b.dataset.th); syncThemeSeg(); }); });
+  $$('.rows [data-sw]').forEach(function(sw){ sw.addEventListener('click',function(e){ e.stopPropagation(); sw.classList.toggle('on'); }); });
+  $('#signOut').addEventListener('click',function(){ show('login'); });
+  $('#adminSignOut').addEventListener('click',function(){ show('login'); });
+  $('#adminOut').addEventListener('click',function(){ show('login'); });
+
+  /* ---------- login ---------- */
+  $$('.rolepick b').forEach(function(b){
+    b.addEventListener('click',function(){ $$('.rolepick b').forEach(function(x){ x.classList.remove('act'); }); b.classList.add('act'); state.role=b.dataset.role; });
+  });
+  $('#signIn').addEventListener('click',function(){
+    if(state.role==='admin'){ show('admin'); } else { show('home'); toast('Welcome back, Shikhar'); }
+  });
+
+  /* ---------- toast ---------- */
+  var toEl=$('#toast'), toT;
+  function toast(msg){
+    toEl.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7"/></svg>'+msg;
+    toEl.classList.add('show'); clearTimeout(toT); toT=setTimeout(function(){ toEl.classList.remove('show'); },1900);
+  }
+
+  /* init */
+  applyRadius(120); applyColor('#2e6bff');
+})();
+</script>

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "962751371085",
+    "project_id": "geofens-8f7fe125",
+    "storage_bucket": "geofens-8f7fe125.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:962751371085:android:5931bb8bd2d94902c10904",
+        "android_client_info": {
+          "package_name": "com.inspireinfosol.geofens"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDXhBUhNx_orNWHAPD_XVJi7v5GZhLwQW8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

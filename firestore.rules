@@ -1,0 +1,139 @@
+rules_version = '2';
+
+// GeoFens security model:
+//  - role lives in the Firebase Auth custom claim `role` (set by the
+//    setUserRole Cloud Function). Firestore trusts the CLAIM, never the
+//    self-writable `role` field on the user doc.
+//  - employees (`user`) may read/write only their own data.
+//  - admins may read everything; only admins write geofences.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.role == 'admin';
+    }
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    // True when the caller has an ACCEPTED share to view {owner}'s location.
+    function isAcceptedViewer(owner) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/shares/$(owner)/viewers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/shares/$(owner)/viewers/$(request.auth.uid)).data.status == 'accepted';
+    }
+
+    // ---- users/{uid} ---------------------------------------------------------
+    match /users/{uid} {
+      // Peer model: any signed-in user can read profiles so the People map can
+      // show names/avatars. (For a small trusted group this is acceptable; note
+      // it also exposes email/fcmToken to peers.)
+      allow read: if isSignedIn();
+
+      // A user may create their OWN profile, but only as a plain 'user'.
+      allow create: if isSelf(uid) && request.resource.data.role == 'user';
+
+      // A user may update their own profile but may NOT change their role
+      // (no self-promotion). Admins may update any profile.
+      allow update: if isAdmin()
+        || (isSelf(uid)
+            && request.resource.data.role == resource.data.role);
+
+      allow delete: if isAdmin();
+
+      // Per-user working-hours goals.
+      match /goals/{goalId} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    // ---- geofences/{id} : work sites -----------------------------------------
+    // Admins manage company sites; employees manage their OWN personal places
+    // (identified by createdBy == their uid). Reads are owner-or-admin, so the
+    // mobile app must query with `where createdBy == uid`.
+    match /geofences/{id} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if isAdmin()
+        || (isSignedIn()
+            && request.resource.data.createdBy == request.auth.uid);
+      allow update, delete: if isAdmin()
+        || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // ---- sessions/{id} : clock-in/out spans ----------------------------------
+    match /sessions/{id} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // ---- events/{id} : append-only enter/exit audit log ----------------------
+    match /events/{id} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---- userLocations/{uid} : consent-gated location ------------------------
+    // Only the owner and people they've ACCEPTED sharing with can read; the
+    // owner alone writes their own location.
+    match /userLocations/{uid} {
+      allow read: if isSelf(uid) || isAcceptedViewer(uid);
+      allow write: if isSelf(uid);
+    }
+
+    // ---- liveShare/{uid} : accepted viewers ask the owner's app to stream ----
+    // The owner reads their own doc to know when to stream; only an accepted
+    // viewer may write the request/heartbeat.
+    match /liveShare/{uid} {
+      allow read: if isSelf(uid);
+      allow write: if isAcceptedViewer(uid);
+    }
+
+    // ---- shares/{owner}/viewers/{viewer} : consent connections ---------------
+    // Owner (Sumeeth) creates a pending invite for a viewer (John); the viewer
+    // accepts/rejects. Only an accepted doc unlocks location reads above.
+    match /shares/{owner}/viewers/{viewer} {
+      allow read: if isSelf(owner) || isSelf(viewer);
+      allow create: if isSelf(owner)
+        && request.resource.data.ownerUid == owner
+        && request.resource.data.viewerUid == viewer
+        && request.resource.data.status == 'pending';
+      allow update, delete: if isSelf(owner) || isSelf(viewer);
+    }
+    // Collection-group support so a viewer can list invites addressed to them
+    // (query constrained by viewerUid/ownerUid == their own uid).
+    match /{path=**}/viewers/{viewer} {
+      allow read: if isSignedIn()
+        && (resource.data.viewerUid == request.auth.uid
+            || resource.data.ownerUid == request.auth.uid);
+    }
+
+    // ---- watchZones/{id} : viewer-defined alert zones for one person ---------
+    // The viewer draws a zone for an owner they've been accepted to watch; the
+    // OWNER's device reads zones targeting them to register native geofences.
+    match /watchZones/{id} {
+      allow read: if isSelf(resource.data.viewerUid)
+        || isSelf(resource.data.ownerUid);
+      allow create: if isSelf(request.resource.data.viewerUid)
+        && isAcceptedViewer(request.resource.data.ownerUid);
+      allow update, delete: if isSelf(resource.data.viewerUid);
+    }
+
+    // ---- aggregates/{uid}/... : written only by Cloud Functions (admin SDK) --
+    match /aggregates/{uid}/{document=**} {
+      allow read: if isAdmin() || isSelf(uid);
+      allow write: if false;
+    }
+  }
+}
